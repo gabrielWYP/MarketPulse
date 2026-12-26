@@ -49,7 +49,9 @@ metadata-free Markdown conversions are versioned for review:
 - [Risk register](docs/planning/risks.md)
 
 Active architectural decisions live under `docs/adr/` and supersede conflicting
-statements in the original design snapshots.
+statements in the original design snapshots. Executable contracts live under
+`docs/specifications/`; the [documentation map](docs/README.md) indexes every
+`docs/` area.
 
 ## Security boundary
 
