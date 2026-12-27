@@ -123,7 +123,7 @@
 - **Dependencias:** MP-006
 - **Criterios de aceptación:** Pipeline detecta secreto simulado y dependencia vulnerable de prueba.
 - **Evidencia / artefacto:** CI security checks
-- **Status:** In Progress
+- **Status:** Done
 - **Owner:** MLOps
 - **Riesgo técnico:** Bajo
 
@@ -347,7 +347,7 @@
 - **Dependencias:** MP-021
 - **Criterios de aceptación:** Misma interfaz y folds que baseline.
 - **Evidencia / artefacto:** EWMA run
-- **Status:** Not Started
+- **Status:** Done
 - **Owner:** ML Engineering
 - **Riesgo técnico:** Bajo
 

@@ -1,0 +1,61 @@
+# OpenSpec project configuration — MarketPulse
+schema: spec-driven
+artifact_store: both
+
+context: |
+  MarketPulse: probabilistic market forecasting and paper-trading evaluation platform.
+  Stack: Python 3.12 (>=3.12,<3.13), uv, hatchling, src/marketpulse/ layout, Apache-2.0.
+  Deps: dagster (orchestration), httpx, minio (S3 storage), pydantic/pydantic-settings,
+        pyarrow, structlog, prometheus-client.
+  Quality gate: `make check` = ruff check + ruff format --check + mypy (strict) +
+        pytest (coverage fail_under=90) + secret-scan + compose config. CI runs it on PR.
+  Conventions: ADRs in docs/adr/, planning in docs/planning/ (backlog, roadmap, risks,
+        definition-of-done); changes tracked as MP-### tickets in docs/planning/backlog.md.
+  Current branch: agent/c1-data-baseline. Next changes: MP-009 (secret/dependency scan),
+        MP-025 (EWMA baseline model).
+
+strict_tdd: true
+
+testing:
+  runner:
+    command: uv run pytest
+    framework: pytest 8.4+
+    layers:
+      unit: uv run pytest tests/ -m "not integration"
+      integration: uv run pytest tests/ -m integration
+      e2e: false
+    coverage:
+      available: true
+      command: uv run pytest --cov=marketpulse --cov-report=term-missing
+      threshold: 90
+    quality:
+      linter: uv run ruff check .
+      type_checker: uv run mypy
+      formatter: uv run ruff format --check .
+
+rules:
+  proposal:
+    - Link the MP-### backlog ticket and state intent/scope/approach
+    - Include rollback plan for risky changes
+  specs:
+    - Use Given/When/Then for scenarios
+    - Use RFC 2119 keywords (MUST, SHALL, SHOULD, MAY)
+    - Delta specs go in changes/{change-name}/specs/{domain}/spec.md
+  design:
+    - Include sequence diagrams for complex flows
+    - Document architecture decisions with rationale
+  tasks:
+    - Group by phase, use hierarchical numbering
+    - Keep tasks completable in one session
+  apply:
+    guidelines:
+      - Follow existing code patterns (src/marketpulse/ module layout, structlog logging)
+    tdd: true
+    test_command: uv run pytest
+  verify:
+    test_command: uv run pytest
+    build_command: make check
+    coverage_threshold: 90
+  archive:
+    - Warn before merging destructive deltas
+    - Sync deltas into openspec/specs/ and update docs/planning/backlog.md

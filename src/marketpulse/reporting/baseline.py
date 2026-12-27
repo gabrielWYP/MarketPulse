@@ -1,4 +1,4 @@
-"""Markdown and SVG artifacts for the C1 baseline experiment."""
+"""Markdown and SVG artifacts for the forecast baseline experiment."""
 
 import html
 from collections.abc import Sequence
@@ -25,7 +25,7 @@ def render_baseline_report(results: Sequence[BaselineResult], *, dataset_sha256:
     if not results:
         raise ValueError("baseline report requires at least one result")
     lines = [
-        "# C1 baseline report",
+        "# forecast baseline report",
         "",
         f"Dataset SHA-256: `{dataset_sha256}`",
         "",
