@@ -1,4 +1,4 @@
-.PHONY: install lint format-check typecheck test secret-scan compose-config check
+.PHONY: install lint format-check typecheck test secret-scan dep-scan compose-config check
 
 install:
 	uv sync --all-groups
@@ -18,7 +18,10 @@ test:
 secret-scan:
 	./scripts/scan-secrets.sh
 
+dep-scan:
+	./scripts/scan-deps.sh
+
 compose-config:
 	docker compose --env-file .env.example config --quiet
 
-check: lint format-check typecheck test secret-scan compose-config
+check: lint format-check typecheck test secret-scan dep-scan compose-config

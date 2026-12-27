@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from marketpulse.contracts.market import Candle
+from marketpulse.contracts.market import Candle, CandleInterval, interval_duration
 
 
 def test_valid_candle_is_closed_before_ingestion(valid_candle: Candle) -> None:
@@ -41,3 +41,10 @@ def test_candle_rejects_naive_timestamp(valid_candle: Candle) -> None:
 
     with pytest.raises(ValidationError, match="UTC"):
         Candle.model_validate(payload)
+
+
+def test_candle_intervals_include_one_minute_and_durations() -> None:
+    assert CandleInterval.ONE_HOUR.value == "1h"
+    assert CandleInterval.ONE_MINUTE.value == "1m"
+    assert interval_duration(CandleInterval.ONE_HOUR) == timedelta(hours=1)
+    assert interval_duration(CandleInterval.ONE_MINUTE) == timedelta(minutes=1)

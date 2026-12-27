@@ -16,6 +16,8 @@ commit does not revoke it or guarantee removal from history and caches.
 - AWS workloads use Secrets Manager and workload identity such as IRSA.
 - Terraform state, private keys, API keys, and Office source binaries are
   ignored.
+- Dependency manifests are audited with `pip-audit` in `make check`; vulnerable
+  locked dependencies fail the gate.
 
 ## Consequences
 

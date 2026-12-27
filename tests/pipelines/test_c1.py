@@ -61,6 +61,7 @@ def test_pipeline_generates_baseline_report() -> None:
     )
 
     assert len(experiment.dataset_manifests) == 2
-    assert len(experiment.results) == 4
-    assert "C1 baseline report" in experiment.report_markdown
+    assert len(experiment.results) == 6
+    assert "forecast baseline report" in experiment.report_markdown
+    assert "ewma" in experiment.report_markdown
     assert "persistence" in experiment.report_markdown

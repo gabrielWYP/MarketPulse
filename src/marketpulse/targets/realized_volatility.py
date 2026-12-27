@@ -6,7 +6,7 @@ from datetime import timedelta
 from itertools import pairwise
 
 from marketpulse.contracts.forecasts import ForecastTarget, RealizedTarget
-from marketpulse.contracts.market import Candle
+from marketpulse.contracts.market import Candle, CandleInterval
 
 
 def _validate_prices(prices: Sequence[float]) -> None:
@@ -48,10 +48,10 @@ def build_realized_targets(
         raise ValueError("not enough candles to build the requested horizon")
     first = ordered[0]
     if any(
-        candle.instrument != first.instrument or candle.interval is not first.interval
+        candle.instrument != first.instrument or candle.interval is not CandleInterval.ONE_HOUR
         for candle in ordered
     ):
-        raise ValueError("target input must contain one instrument and interval")
+        raise ValueError("target input must contain one instrument and one-hour candles")
     targets: list[RealizedTarget] = []
     for index in range(len(ordered) - horizon_hours):
         start = ordered[index]
@@ -79,6 +79,43 @@ def build_realized_targets(
                     computed_at=computed_at,
                     value=log_realized_variance(prices),
                 ),
+            )
+        )
+    return tuple(targets)
+
+
+def build_intraday_realized_targets(
+    candles: Sequence[Candle], *, horizon_minutes: int = 15
+) -> tuple[RealizedTarget, ...]:
+    """Materialize 15-minute log realized variance targets after each horizon."""
+    if horizon_minutes != 15:
+        raise ValueError("intraday target contract currently supports only a 15-minute horizon")
+    ordered = tuple(sorted(candles, key=lambda candle: candle.open_time))
+    if len(ordered) <= horizon_minutes:
+        raise ValueError("not enough candles to build the requested horizon")
+    first = ordered[0]
+    if any(
+        candle.instrument != first.instrument or candle.interval is not CandleInterval.ONE_MINUTE
+        for candle in ordered
+    ):
+        raise ValueError("intraday target requires one-minute candles for one instrument")
+    targets: list[RealizedTarget] = []
+    for index in range(len(ordered) - horizon_minutes):
+        start = ordered[index]
+        horizon = ordered[index : index + horizon_minutes + 1]
+        end = horizon[-1]
+        if end.close_time - start.close_time != timedelta(minutes=horizon_minutes):
+            continue
+        prices = [float(candle.close) for candle in horizon]
+        computed_at = max(end.close_time, *(candle.available_at for candle in horizon))
+        targets.append(
+            RealizedTarget(
+                instrument=start.instrument,
+                target=ForecastTarget.LOG_REALIZED_VARIANCE_15M,
+                target_start=start.close_time,
+                target_end=end.close_time,
+                computed_at=computed_at,
+                value=log_realized_variance(prices),
             )
         )
     return tuple(targets)

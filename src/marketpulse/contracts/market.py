@@ -1,6 +1,6 @@
 """Point-in-time market data contracts."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Self
@@ -14,9 +14,19 @@ NonNegativeDecimal = Annotated[Decimal, Field(ge=0)]
 
 
 class CandleInterval(StrEnum):
-    """Supported closed-candle intervals for the MVP."""
+    """Supported closed-candle intervals for MarketPulse."""
 
     ONE_HOUR = "1h"
+    ONE_MINUTE = "1m"
+
+
+def interval_duration(interval: CandleInterval) -> timedelta:
+    """Return the authoritative duration of a supported candle interval."""
+    if interval is CandleInterval.ONE_HOUR:
+        return timedelta(hours=1)
+    if interval is CandleInterval.ONE_MINUTE:
+        return timedelta(minutes=1)
+    raise ValueError(f"unsupported candle interval: {interval}")
 
 
 class Candle(BaseModel):

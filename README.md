@@ -30,7 +30,8 @@ docker compose ps
 ```
 
 `make check` runs Ruff, formatting validation, strict mypy, pytest with a 90%
-coverage gate, secret-pattern scanning, and Compose configuration validation.
+coverage gate, secret-pattern scanning, dependency vulnerability scanning, and
+Compose configuration validation.
 
 Verify the live public Binance universe without an API key:
 
@@ -50,6 +51,20 @@ uv run marketpulse c1-run \
 The command writes immutable raw partitions plus a baseline report and
 Prometheus freshness/missing-candle metrics. See the
 [C1 data-to-baseline specification](docs/specifications/c1-data-baseline.md).
+
+Run the intraday 1-minute volatility track (15-minute realized variance):
+
+```bash
+uv run marketpulse intraday-run \
+  --start 2026-01-01T00:00:00Z \
+  --end 2026-01-02T00:00:00Z \
+  --output-dir artifacts/intraday
+```
+
+This command backfills 1-minute candles, builds `market_v2` features and the
+15-minute realized-variance target, and writes the same report/metrics artifact
+set under the output directory. See
+[ADR 0007](docs/adr/0007-intraday-1m-volatility.md).
 
 The current Compose stack provides PostgreSQL, MinIO, and MLflow. It is local
 development infrastructure; no cloud credentials or Binance API keys are

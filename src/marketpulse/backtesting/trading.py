@@ -54,7 +54,9 @@ def evaluate_non_overlapping_policy(
             continue
         positions.append(position)
         net_returns.append(position * row.actual - cost)
-        next_entry_time = row.forecast.generated_at + timedelta(hours=row.forecast.horizon_hours)
+        next_entry_time = row.forecast.generated_at + timedelta(
+            minutes=row.forecast.horizon_minutes
+        )
     if not net_returns:
         return TradingMetrics(0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     equity = 1.0
@@ -68,7 +70,7 @@ def evaluate_non_overlapping_policy(
     losses = -sum(min(value, 0.0) for value in net_returns)
     mean = sum(net_returns) / len(net_returns)
     variance = sum((value - mean) ** 2 for value in net_returns) / len(net_returns)
-    periods_per_year = 365 * 24 / eligible[0].forecast.horizon_hours
+    periods_per_year = 365 * 24 * 60 / eligible[0].forecast.horizon_minutes
     sharpe = 0.0 if variance == 0 else mean / math.sqrt(variance) * math.sqrt(periods_per_year)
     turnover = 1.0 + sum(left != right for left, right in pairwise(positions))
     return TradingMetrics(
