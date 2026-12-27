@@ -19,6 +19,9 @@ dist/
 build/
 *.egg-info/
 
+# Runtime-generated test fixtures
+tests/fixtures/
+
 # Secrets and local configuration
 .env
 .env.*

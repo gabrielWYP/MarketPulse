@@ -30,7 +30,8 @@ docker compose ps
 ```
 
 `make check` runs Ruff, formatting validation, strict mypy, pytest with a 90%
-coverage gate, secret-pattern scanning, and Compose configuration validation.
+coverage gate, secret-pattern scanning, dependency vulnerability scanning, and
+Compose configuration validation.
 
 Verify the live public Binance universe without an API key:
 
