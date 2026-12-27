@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -13,9 +13,8 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 from marketpulse.contracts.instruments import InstrumentId, InstrumentType, Venue
-from marketpulse.contracts.market import Candle, CandleInterval
+from marketpulse.contracts.market import Candle, CandleInterval, interval_duration
 
-_HOUR = timedelta(hours=1)
 _MAX_KLINES = 1500
 _SUPPORTED_PERPETUAL_TYPES = {"PERPETUAL", "TRADIFI_PERPETUAL"}
 
@@ -112,19 +111,21 @@ class BinanceUsdMClient:
             return contract
         raise ValueError(f"{instrument.symbol} is absent from Binance USD-M exchangeInfo")
 
-    def fetch_closed_hourly_candles(
+    def fetch_closed_candles(
         self,
         instrument: InstrumentId,
         *,
+        interval: CandleInterval = CandleInterval.ONE_HOUR,
         start: datetime,
         end: datetime,
         observed_at: datetime | None = None,
     ) -> tuple[Candle, ...]:
-        """Fetch `[start, end)` candles and discard any candle not yet closed."""
+        """Fetch `[start, end)` candles for the interval and discard unclosed candles."""
         self._validate_instrument(instrument)
-        _validate_hour_range(start, end)
+        _validate_range(start, end, interval)
         ingestion_time = observed_at or self._clock()
         _require_utc(ingestion_time, "observed_at")
+        step = interval_duration(interval)
         cursor = start
         candles: list[Candle] = []
         while cursor < end:
@@ -132,7 +133,7 @@ class BinanceUsdMClient:
                 "/fapi/v1/klines",
                 params={
                     "symbol": instrument.symbol,
-                    "interval": CandleInterval.ONE_HOUR.value,
+                    "interval": interval.value,
                     "startTime": _to_milliseconds(cursor),
                     "endTime": _to_milliseconds(end) - 1,
                     "limit": _MAX_KLINES,
@@ -143,7 +144,7 @@ class BinanceUsdMClient:
             if not raw:
                 break
             page = [
-                self._parse_candle(instrument, row, ingestion_time)
+                self._parse_candle(instrument, row, ingestion_time, interval)
                 for row in raw
                 if isinstance(row, Sequence) and not isinstance(row, (str, bytes))
             ]
@@ -152,7 +153,7 @@ class BinanceUsdMClient:
             for candle in page:
                 if start <= candle.open_time and candle.close_time <= min(end, ingestion_time):
                     candles.append(candle)
-            next_cursor = page[-1].open_time + _HOUR
+            next_cursor = page[-1].open_time + step
             if next_cursor <= cursor:
                 raise ValueError("Binance pagination did not advance")
             cursor = next_cursor
@@ -160,6 +161,23 @@ class BinanceUsdMClient:
                 break
         return tuple(
             sorted({candle.open_time: candle for candle in candles}.values(), key=_open_time)
+        )
+
+    def fetch_closed_hourly_candles(
+        self,
+        instrument: InstrumentId,
+        *,
+        start: datetime,
+        end: datetime,
+        observed_at: datetime | None = None,
+    ) -> tuple[Candle, ...]:
+        """Fetch `[start, end)` hourly candles and discard any candle not yet closed."""
+        return self.fetch_closed_candles(
+            instrument,
+            interval=CandleInterval.ONE_HOUR,
+            start=start,
+            end=end,
+            observed_at=observed_at,
         )
 
     def _get_json(self, path: str, *, params: Mapping[str, str | int] | None = None) -> Any:
@@ -204,7 +222,10 @@ class BinanceUsdMClient:
 
     @staticmethod
     def _parse_candle(
-        instrument: InstrumentId, raw: Sequence[object], ingested_at: datetime
+        instrument: InstrumentId,
+        raw: Sequence[object],
+        ingested_at: datetime,
+        interval: CandleInterval = CandleInterval.ONE_HOUR,
     ) -> Candle:
         """Convert one Binance kline array to the canonical closed-candle contract."""
         if len(raw) < 7:
@@ -213,7 +234,7 @@ class BinanceUsdMClient:
         close_time = _from_milliseconds(int(str(raw[6])) + 1)
         return Candle(
             instrument=instrument,
-            interval=CandleInterval.ONE_HOUR,
+            interval=interval,
             open_time=open_time,
             close_time=close_time,
             open=Decimal(str(raw[1])),
@@ -232,13 +253,16 @@ def _require_utc(value: datetime, name: str) -> None:
         raise ValueError(f"{name} must be timezone-aware UTC")
 
 
-def _validate_hour_range(start: datetime, end: datetime) -> None:
+def _validate_range(start: datetime, end: datetime, interval: CandleInterval) -> None:
     _require_utc(start, "start")
     _require_utc(end, "end")
     if start >= end:
         raise ValueError("start must be earlier than end")
-    if any((value.minute, value.second, value.microsecond) != (0, 0, 0) for value in (start, end)):
-        raise ValueError("start and end must align to full UTC hours")
+    step_ms = int(interval_duration(interval).total_seconds() * 1000)
+    if any(_to_milliseconds(value) % step_ms != 0 for value in (start, end)):
+        if interval is CandleInterval.ONE_HOUR:
+            raise ValueError("start and end must align to full UTC hours")
+        raise ValueError(f"start and end must align to full UTC {interval.value} boundaries")
 
 
 def _to_milliseconds(value: datetime) -> int:

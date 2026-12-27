@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from statistics import fmean, pstdev
 
 from marketpulse.contracts.features import FeatureSnapshot
-from marketpulse.contracts.market import Candle
+from marketpulse.contracts.market import Candle, CandleInterval
 from marketpulse.targets.realized_volatility import log_realized_variance
 
 _MIN_HISTORY = 24
@@ -54,6 +54,8 @@ def _validate_series(candles: Sequence[Candle]) -> None:
     if len(candles) <= _MIN_HISTORY:
         raise ValueError("market_v1 requires at least 25 hourly candles")
     first = candles[0]
+    if first.interval is not CandleInterval.ONE_HOUR:
+        raise ValueError("market_v1 requires one-hour candles")
     if any(
         candle.instrument != first.instrument or candle.interval is not first.interval
         for candle in candles

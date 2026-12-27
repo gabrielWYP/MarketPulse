@@ -3,7 +3,7 @@ import math
 import pytest
 
 from marketpulse.features.market_v1 import build_market_v1_features
-from tests.factories import make_hourly_candles
+from tests.factories import make_hourly_candles, make_minute_candles
 
 
 def test_market_v1_uses_only_closed_trailing_window() -> None:
@@ -35,3 +35,8 @@ def test_market_v1_rejects_short_or_duplicate_series() -> None:
     candles = make_hourly_candles(25)
     with pytest.raises(ValueError, match="duplicate"):
         build_market_v1_features((*candles[:-1], candles[-2]))
+
+
+def test_market_v1_rejects_non_hourly_candles() -> None:
+    with pytest.raises(ValueError, match="one-hour"):
+        build_market_v1_features(make_minute_candles(25))

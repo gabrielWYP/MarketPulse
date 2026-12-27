@@ -53,6 +53,7 @@ def test_ewma_known_value_with_explicit_span() -> None:
 
     assert BaselineKind.EWMA.value == "ewma"
     assert forecast.model_version == "ewma-v1"
+    assert forecast.horizon_minutes == 1440
     assert forecast.p10 == pytest.approx(5.2125)
     assert forecast.p50 == pytest.approx(5.6875)
     assert forecast.p90 == pytest.approx(5.9)

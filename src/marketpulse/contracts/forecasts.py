@@ -16,9 +16,24 @@ class ForecastTarget(StrEnum):
     """Canonical continuous targets; trading labels are derived policies."""
 
     LOG_REALIZED_VARIANCE_24H = "log_realized_variance_24h"
+    LOG_REALIZED_VARIANCE_15M = "log_realized_variance_15m"
     FORWARD_LOG_RETURN_1H = "forward_log_return_1h"
     FORWARD_LOG_RETURN_4H = "forward_log_return_4h"
     FORWARD_LOG_RETURN_24H = "forward_log_return_24h"
+
+    @property
+    def horizon_minutes(self) -> int:
+        """Return the forecast horizon encoded by this target."""
+        return _TARGET_HORIZON_MINUTES[self]
+
+
+_TARGET_HORIZON_MINUTES = {
+    ForecastTarget.LOG_REALIZED_VARIANCE_24H: 24 * 60,
+    ForecastTarget.LOG_REALIZED_VARIANCE_15M: 15,
+    ForecastTarget.FORWARD_LOG_RETURN_1H: 60,
+    ForecastTarget.FORWARD_LOG_RETURN_4H: 4 * 60,
+    ForecastTarget.FORWARD_LOG_RETURN_24H: 24 * 60,
+}
 
 
 class QuantileForecast(BaseModel):
@@ -28,7 +43,7 @@ class QuantileForecast(BaseModel):
 
     instrument: InstrumentId
     generated_at: datetime
-    horizon_hours: int = Field(gt=0, le=168)
+    horizon_minutes: int = Field(gt=0, le=10_080)
     target: ForecastTarget
     model_version: str = Field(min_length=1, max_length=128)
     regime: str = Field(min_length=1, max_length=64)

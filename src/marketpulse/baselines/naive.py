@@ -52,7 +52,7 @@ def forecast_baseline(
     return QuantileForecast(
         instrument=test.instrument,
         generated_at=test.prediction_time,
-        horizon_hours=24,
+        horizon_minutes=test.target.horizon_minutes,
         target=test.target,
         model_version=f"{kind.value}-v1",
         regime="all",

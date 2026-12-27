@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from marketpulse.contracts.instruments import INITIAL_UNIVERSE
+from marketpulse.contracts.market import CandleInterval
 from marketpulse.ingestion.binance_usdm import BinanceUsdMClient, RetryPolicy
 
 
@@ -27,9 +28,9 @@ def exchange_info(
     }
 
 
-def kline(open_time: datetime, price: str = "100") -> list[object]:
+def kline(open_time: datetime, price: str = "100", *, duration_ms: int = 3_600_000) -> list[object]:
     start_ms = int(open_time.timestamp() * 1000)
-    return [start_ms, price, "105", "95", "101", "10", start_ms + 3_600_000 - 1]
+    return [start_ms, price, "105", "95", "101", "10", start_ms + duration_ms - 1]
 
 
 def test_get_contract_validates_live_perpetual() -> None:
@@ -124,4 +125,49 @@ def test_fetch_retries_rate_limit_and_rejects_bad_ranges() -> None:
             INITIAL_UNIVERSE[0],
             start=start + timedelta(minutes=1),
             end=start + timedelta(hours=1),
+        )
+
+
+def test_fetch_closed_candles_supports_one_minute_interval() -> None:
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    rows = [
+        kline(start, duration_ms=60_000),
+        kline(start + timedelta(minutes=1), "101", duration_ms=60_000),
+    ]
+    requested: list[dict[str, str | int]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requested.append(dict(request.url.params))
+        return httpx.Response(200, json=rows)
+
+    http = httpx.Client(transport=httpx.MockTransport(handler), base_url="https://example.test")
+    candles = BinanceUsdMClient(client=http).fetch_closed_candles(
+        INITIAL_UNIVERSE[0],
+        interval=CandleInterval.ONE_MINUTE,
+        start=start,
+        end=start + timedelta(minutes=2),
+        observed_at=start + timedelta(minutes=3),
+    )
+
+    assert len(candles) == 2
+    assert candles[0].interval is CandleInterval.ONE_MINUTE
+    assert candles[0].close_time == start + timedelta(minutes=1)
+    assert candles[1].open_time == start + timedelta(minutes=1)
+    assert requested[0]["interval"] == "1m"
+
+
+def test_fetch_closed_candles_rejects_misaligned_minute_range() -> None:
+    client = BinanceUsdMClient(
+        client=httpx.Client(
+            transport=httpx.MockTransport(lambda _: httpx.Response(500)),
+            base_url="https://example.test",
+        )
+    )
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    with pytest.raises(ValueError, match="1m"):
+        client.fetch_closed_candles(
+            INITIAL_UNIVERSE[0],
+            interval=CandleInterval.ONE_MINUTE,
+            start=start + timedelta(seconds=30),
+            end=start + timedelta(minutes=1),
         )

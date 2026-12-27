@@ -14,7 +14,7 @@ def test_quantile_forecast_requires_ordered_quantiles(
         QuantileForecast(
             instrument=btc_perpetual,
             generated_at=datetime(2026, 1, 1, tzinfo=UTC),
-            horizon_hours=24,
+            horizon_minutes=1440,
             target=ForecastTarget.LOG_REALIZED_VARIANCE_24H,
             model_version="baseline-v1",
             regime="normal",
@@ -47,7 +47,7 @@ def test_forecast_rejects_naive_generation_time(
         QuantileForecast(
             instrument=btc_perpetual,
             generated_at=datetime(2026, 1, 1),
-            horizon_hours=24,
+            horizon_minutes=1440,
             target=ForecastTarget.LOG_REALIZED_VARIANCE_24H,
             model_version="baseline-v1",
             regime="normal",
@@ -87,3 +87,26 @@ def test_realized_target_rejects_naive_timestamp(
             computed_at=naive_time + timedelta(hours=1),
             value=0.01,
         )
+
+
+def test_target_horizons_and_subhour_forecast(btc_perpetual: InstrumentId) -> None:
+    assert ForecastTarget.LOG_REALIZED_VARIANCE_15M.value == "log_realized_variance_15m"
+    assert ForecastTarget.LOG_REALIZED_VARIANCE_15M.horizon_minutes == 15
+    assert ForecastTarget.LOG_REALIZED_VARIANCE_24H.horizon_minutes == 1440
+    assert ForecastTarget.FORWARD_LOG_RETURN_24H.horizon_minutes == 1440
+    assert ForecastTarget.FORWARD_LOG_RETURN_1H.horizon_minutes == 60
+    assert ForecastTarget.FORWARD_LOG_RETURN_4H.horizon_minutes == 240
+
+    forecast = QuantileForecast(
+        instrument=btc_perpetual,
+        generated_at=datetime(2026, 1, 1, tzinfo=UTC),
+        horizon_minutes=15,
+        target=ForecastTarget.LOG_REALIZED_VARIANCE_15M,
+        model_version="ewma-v1",
+        regime="all",
+        p10=-1.0,
+        p50=0.0,
+        p90=1.0,
+    )
+
+    assert forecast.horizon_minutes == 15
